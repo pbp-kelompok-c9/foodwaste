@@ -4,10 +4,12 @@ Validasi registrasi memakai ulang RegistrationForm agar aturan di aplikasi
 mobile sama dengan situs web.
 """
 
+from collections.abc import Mapping
+
 from django.contrib.auth import authenticate
 from rest_framework import serializers
 
-from .forms import RegistrationForm
+from .forms import DeleteAccountForm, ProfileForm, RegistrationForm
 
 
 def _form_errors(form):
@@ -61,3 +63,36 @@ class LoginSerializer(serializers.Serializer):
                 {'non_field_errors': ['Username atau password salah.']})
         attrs['user'] = user
         return attrs
+
+
+class FormSerializer(serializers.Serializer):
+    """Memvalidasi data lewat form Django sehingga aturan web dan mobile sama.
+
+    Subclass mengimplementasikan `get_form(data)`.
+    """
+
+    def to_internal_value(self, data):
+        if not isinstance(data, Mapping):
+            raise serializers.ValidationError({'non_field_errors': ['Format data tidak valid.']})
+        form = self.get_form(data)
+        if not form.is_valid():
+            raise serializers.ValidationError(_form_errors(form))
+        return {'form': form}
+
+
+class ProfileUpdateSerializer(FormSerializer):
+    """Ubah profil sendiri. Field yang tidak dikirim (PATCH) memakai nilai lama."""
+
+    def get_form(self, data):
+        profile = self.instance
+        current = {name: getattr(profile, name) for name in ProfileForm.Meta.fields}
+        current.update({k: v for k, v in data.items() if k in ProfileForm.Meta.fields})
+        return ProfileForm(data=current, instance=profile)
+
+    def update(self, instance, validated_data):
+        return validated_data['form'].save()
+
+
+class DeleteAccountSerializer(FormSerializer):
+    def get_form(self, data):
+        return DeleteAccountForm(self.context['request'].user, data=data)
