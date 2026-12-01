@@ -142,6 +142,8 @@ Pengelolaan profil sudah tersedia. Setiap akun otomatis memiliki profil saat dib
 
 Halaman **Direktori pengguna** (`/pengguna/`) menampilkan daftar pengguna aktif yang dapat dicari berdasarkan nama atau username serta disaring berdasarkan kota, dengan 12 pengguna per halaman. Setiap pengguna juga memiliki halaman profil publik (`/pengguna/<username>/`). Nomor HP dan ID LINE hanya ditampilkan kepada pengguna yang sudah login; pengunjung lain diarahkan untuk masuk terlebih dahulu. Data yang sama tersedia dalam format JSON melalui `/api/profil/`, `/api/pengguna/`, dan `/api/pengguna/<username>/`, dengan aturan tampilan kontak yang sama.
 
+Untuk aplikasi mobile, modul ini menyediakan web service Django REST Framework dengan autentikasi token di bawah `/api/auth/`: `register/`, `login/`, `logout/`, `me/`, `profile/` (GET dan PATCH), `delete-account/`, `users/`, dan `users/<username>/`. Validasinya memakai ulang form yang sama dengan situs web.
+
 ## 📝 Pengembangan Event Management
 Setiap pengguna dapat melihat daftar acara dan informasi detail acara melalui modul Event Management. Pengguna yang tergabung dalam Group `EO` (Event Organizer) dapat menambahkan acara baru dengan mengisi Nama Acara, Tanggal dan Waktu Pelaksanaan, Deskripsi Acara, serta Lokasi Acara. Proses pengelolaan acara mencakup operasi CRUD (Create, Read, Update, Delete), dengan pembatasan hak akses sehingga EO hanya dapat mengubah dan menghapus acara yang dibuatnya sendiri, sedangkan superuser memiliki akses pengelolaan seluruh acara.
 
