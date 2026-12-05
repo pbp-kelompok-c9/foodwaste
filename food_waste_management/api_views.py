@@ -7,6 +7,8 @@ from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from discovery_dashboard.models import PickupClaim
+from .pickup import decide_pickup
 from .models import ReportReview, ReviewTransitionError
 from .serializers import (
     ReportReviewSerializer,
@@ -140,3 +142,19 @@ class UpdateFollowUpAPIView(ReportReviewActionAPIView):
             lambda review: review.set_follow_up(follow_up),
             "Tindak lanjut berhasil diperbarui.",
         )
+
+
+class PickupDecisionAPIView(APIView):
+    permission_classes = [IsAdminUser]
+    approve = None
+
+    def post(self, request, claim_id):
+        with transaction.atomic():
+            claim = get_object_or_404(PickupClaim, pk=claim_id)
+            try:
+                message = decide_pickup(claim, approve=self.approve)
+            except ReviewTransitionError as exc:
+                return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            review = get_object_or_404(review_queryset(), report_id=claim.report_id)
+            data = ReportReviewSerializer(review, context={"request": request}).data
+            return Response({"message": message, "data": data})

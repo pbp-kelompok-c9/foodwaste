@@ -6,12 +6,12 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from food_waste_management.models import ReportReview, ReviewTransitionError
 from food_waste_management.permissions import staff_required
 from discovery_dashboard.models import PickupClaim
+from .pickup import decide_pickup
 
 
 PAGE_SIZE = 10
@@ -304,85 +304,24 @@ def set_follow_up(request, report_id):
     )
 
 
+def _review_pickup(request, claim_id, approve):
+    claim = get_object_or_404(PickupClaim, pk=claim_id)
+    try:
+        message = decide_pickup(claim, approve=approve)
+    except ReviewTransitionError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, message)
+    return redirect("food_waste_management:detail", report_id=claim.report_id)
+
+
 @staff_required
 @require_POST
 def approve_pickup(request, claim_id):
-    with transaction.atomic():
-        klaim = get_object_or_404(
-            PickupClaim.objects.select_for_update(),
-            pk=claim_id
-        )
-
-        report_id = klaim.report_id
-
-        if klaim.status != PickupClaim.Status.REVIEW:
-            messages.error(
-                request,
-                "Pengambilan ini tidak sedang menunggu verifikasi."
-            )
-
-        elif not klaim.proof_photo:
-            messages.error(
-                request,
-                "Foto bukti pengambilan belum tersedia."
-            )
-
-        else:
-            klaim.status = PickupClaim.Status.SUCCESS
-            klaim.completed_at = timezone.now()
-
-            klaim.save(
-                update_fields=[
-                    "status",
-                    "completed_at"
-                ]
-            )
-
-            messages.success(
-                request,
-                "Pengambilan disetujui. Makanan sekarang NOT AVAILABLE."
-            )
-
-    return redirect(
-        "food_waste_management:detail",
-        report_id=report_id
-    )
+    return _review_pickup(request, claim_id, approve=True)
 
 
 @staff_required
 @require_POST
 def reject_pickup(request, claim_id):
-    with transaction.atomic():
-        klaim = get_object_or_404(
-            PickupClaim.objects.select_for_update(),
-            pk=claim_id
-        )
-
-        report_id = klaim.report_id
-
-        if klaim.status != PickupClaim.Status.REVIEW:
-            messages.error(
-                request,
-                "Pengambilan ini tidak sedang menunggu verifikasi."
-            )
-
-        else:
-            klaim.status = PickupClaim.Status.REJECTED
-            klaim.completed_at = None
-
-            klaim.save(
-                update_fields=[
-                    "status",
-                    "completed_at"
-                ]
-            )
-
-            messages.success(
-                request,
-                "Bukti pengambilan ditolak. Makanan dapat tersedia kembali."
-            )
-
-    return redirect(
-        "food_waste_management:detail",
-        report_id=report_id
-    )
+    return _review_pickup(request, claim_id, approve=False)

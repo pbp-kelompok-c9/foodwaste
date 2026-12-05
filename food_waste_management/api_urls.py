@@ -7,6 +7,16 @@ app_name = "food_waste_management_api"
 
 urlpatterns = [
     path(
+        "claims/<int:claim_id>/approve/",
+        api_views.PickupDecisionAPIView.as_view(approve=True),
+        name="approve-pickup",
+    ),
+    path(
+        "claims/<int:claim_id>/reject/",
+        api_views.PickupDecisionAPIView.as_view(approve=False),
+        name="reject-pickup",
+    ),
+    path(
         "reviews/",
         api_views.ReportReviewListAPIView.as_view(),
         name="review-list",
