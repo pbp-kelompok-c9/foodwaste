@@ -1,11 +1,15 @@
 from django.db.models import Q
 from django.db.models.deletion import ProtectedError
 from rest_framework import generics, permissions, serializers
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.pagination import PageNumberPagination
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from .models import Event
 from .permissions import can_manage_event, can_manage_events
 from .serializers import EventSerializer
+from .location import LocationSearchError, search_locations
 
 
 class EventPermission(permissions.BasePermission):
@@ -18,6 +22,20 @@ class EventPermission(permissions.BasePermission):
 
 class EventPagination(PageNumberPagination):
     page_size = 12
+
+
+class EventLocationAPIView(APIView):
+    def get(self, request):
+        if not can_manage_events(request.user):
+            raise PermissionDenied("Hanya EO atau superuser yang boleh mencari lokasi acara.")
+        try:
+            results = search_locations(request.query_params.get("q", ""))
+        except LocationSearchError as exc:
+            headers = {"Cache-Control": "no-store"}
+            if exc.retry_after is not None:
+                headers["Retry-After"] = str(exc.retry_after)
+            return Response({"detail": str(exc)}, status=exc.status, headers=headers)
+        return Response({"results": results}, headers={"Cache-Control": "no-store"})
 
 
 class EventListCreateAPIView(generics.ListCreateAPIView):
