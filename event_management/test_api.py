@@ -1,4 +1,5 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -9,6 +10,7 @@ from rest_framework.test import APITestCase
 
 from food_waste_reporting.models import Report
 from .models import Event
+from .location import LocationSearchError
 
 
 class EventAPITests(APITestCase):
@@ -45,6 +47,29 @@ class EventAPITests(APITestCase):
         self.assertEqual(result.data["count"], 1)
         self.assertEqual(self.client.get(self.detail_url).status_code, 200)
         self.assertEqual(self.client.get(self.list_url, {"q": "missing"}).data["count"], 0)
+
+    @patch('event_management.api_views.search_locations')
+    def test_mobile_location_search_requires_event_manager(self, search):
+        url = reverse('event_management_api:location-search')
+        self.assertEqual(self.client.get(url, {'q': 'Depok'}).status_code, 403)
+        self.login_as(self.participant)
+        self.assertEqual(self.client.get(url, {'q': 'Depok'}).status_code, 403)
+        search.assert_not_called()
+        self.login_as(self.owner)
+        search.return_value = [{'name': 'Depok', 'latitude': '-6.4', 'longitude': '106.8'}]
+        result = self.client.get(url, {'q': 'Depok'})
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.data['results'], search.return_value)
+        search.assert_called_once_with('Depok')
+
+    @patch('event_management.api_views.search_locations')
+    def test_mobile_location_search_preserves_retry_after(self, search):
+        self.login_as(self.owner)
+        search.side_effect = LocationSearchError('Tunggu sebentar.', status=429, retry_after=4)
+        result = self.client.get(reverse('event_management_api:location-search'), {'q': 'Depok'})
+        self.assertEqual(result.status_code, 429)
+        self.assertEqual(result['Retry-After'], '4')
+        self.assertEqual(result.data['detail'], 'Tunggu sebentar.')
 
     def test_anonymous_and_participant_cannot_create(self):
         self.assertEqual(self.client.post(self.list_url, self.payload, format="json").status_code, 401)

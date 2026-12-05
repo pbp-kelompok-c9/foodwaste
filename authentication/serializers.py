@@ -29,6 +29,7 @@ class AccountSerializer(serializers.Serializer):
             'username': user.username,
             'email': user.email,
             'is_admin': bool(user.is_staff),
+            'is_superuser': bool(user.is_superuser),
             'is_eo': user.groups.filter(name='EO').exists(),
         }
 
