@@ -10,8 +10,19 @@
 <main>
     <section>
         <div class="container">
-            <div class="header">
-                <h2>Laporan Telah Dibuat</h1>
+            <div id="report-status" class="hide">
+                <div class="modal-horizontal-layout">
+                    <p id="message-text"></p>
+                    <button type="button"
+                        id="status-close"
+                        class="close-button">×</button>
+                </div>
+            </div>
+            <div class="header" style="margin-bottom: 16px;">
+                <div class="header-text">
+                    <h1>Laporan Anda</h1>
+                    <p>Laporkan sisa makanan yang Anda sendiri temukan pada acara.</p>
+                </div>
                 <button type="button"
                         class="button"
                         popovertarget="add-report-modal">
@@ -30,11 +41,6 @@
                         placeholder="Cari laporan berdasarkan nama...">
                     <i class="fa fa-search" id="search-icon"></i>
                 </form>
-                <button type="button"
-                        class="button"
-                        id="filter-button">
-                        <i class="fa fa-filter" style="margin-right:4px;"></i>Filter
-                </button>
             </div>
 
             <!-- Loading State -->
@@ -100,14 +106,16 @@
         articleElement.className = 'card';
 
         const cardHtml = `
-            <div class="temp-placeholder-img">Photo Here</div>
-            <h3 style="margin-bottom: 8px;">${escapeHtml(report.food_name)}</h3>
-            <div class="modal-horizontal-layout" style="justify-content:start; gap: 20px; height: 20px; margin-bottom: 4px;">
+            ${report.picture
+                ? `<img src="${escapeHtml(report.picture)}" alt="Gambar Laporan" class="report-img">`
+                : `<div class="temp-placeholder-img">Tidak ada foto</div>`}
+            <h3 style="font-size: 24px">${escapeHtml(report.food_name)}</h3>
+            <div class="modal-horizontal-layout">
                 <p><i class="fas fa-utensils" style="margin-right:4px;"></i>${escapeHtml(report.food_portion)} porsi</p>
                 <p><i class="fa-solid fa-circle-exclamation" style="margin-right:4px;"></i>${escapeHtml(report.best_before)}</p>
             </div>
-            <p style="margin-bottom: 8px;"><i class="fa-solid fa-location-dot" style="margin-right:4px;"></i>${escapeHtml(report.location)}</p>
-            <p style="margin-bottom: 12px;"><i class="fa-regular fa-map" style="margin-right:4px;"></i>${escapeHtml(report.event)}</p>
+            <p><i class="fa-solid fa-location-dot" style="margin-right:4px;"></i>${escapeHtml(report.location)}</p>
+            <p><i class="fa-regular fa-map" style="margin-right:4px;"></i>${escapeHtml(report.event)}</p>
             <div class="modal-horizontal-layout">
                 <button type="button"
                         class="button"
@@ -123,24 +131,63 @@
     }
 
     // dummy UUID
-        const DUMMY_ID = "00000000-0000-0000-0000-000000000000";
-        const viewUrl = "{% url 'food_waste_reporting:view_report_detail' '00000000-0000-0000-0000-000000000000' %}"
-        const detailBody = document.getElementById("detail-body");
-        const detailContainer = document.getElementById("detail-modal-container");
+    const DUMMY_ID = "00000000-0000-0000-0000-000000000000";
+    const viewUrl = "{% url 'food_waste_reporting:view_report_detail' '00000000-0000-0000-0000-000000000000' %}";
+    const deleteUrl = "{% url 'food_waste_reporting:delete_report' '00000000-0000-0000-0000-000000000000' %}";
+    const detailBody = document.getElementById("detail-body");
+    const detailContainer = document.getElementById("detail-modal-container");
+    const statusMessage = document.getElementById("report-status");
+    const statusText = document.getElementById("message-text");
+    const statusClose = document.getElementById("status-close");
+    
+    // Showing status messages success/fail for CRUD operations
+    function showMessage(message, status) {
+        statusText.textContent = message;
+        if(status === "success") {
+            statusMessage.setAttribute("class", "success-status");
+        }
+        else {
+            statusMessage.setAttribute("class", "fail-status");
+        }
+        statusClose.addEventListener("click", closeMessage);
+    }
+
+    function closeMessage() {
+        statusMessage.setAttribute("class", "hide");
+    }
 
     // Event listener for view report details
     reportsGrid.addEventListener("click", async (event) => {
         const button = event.target.closest("[data-report-id]");
         if(!button) return;
         try {
-            const result = await fetch(viewUrl.replace(DUMMY_ID, button.dataset.reportId));
-            if(!result.ok) throw new Error(result.status);
-            detailContainer.innerHTML = await result.text();
+            const response = await fetch(viewUrl.replace(DUMMY_ID, button.dataset.reportId));
+            if(!response.ok) throw new Error(response.status);
+            detailContainer.innerHTML = await response.text();
             const detailModal = detailContainer.querySelector("#view-report-modal");
             detailModal.showPopover();
         }
         catch(error) {
             console.error("Gagal memuat detail laporan: ", error);
+        }
+    });
+
+    // Event listener for delete report
+    detailContainer.addEventListener("click", async (event) => {
+        const button = event.target.closest("[data-delete-id]");
+        if(!button) return;
+
+        if(!confirm("Apakah Anda yakin ingin menghapus laporan ini?")) return;
+
+        const response = await fetch(deleteUrl.replace(DUMMY_ID, button.dataset.deleteId), {
+            method: "POST",
+            headers: { "X-CSRFToken": getCookie("csrftoken") },
+        });
+
+        if(response.ok) {
+            detailContainer.querySelector("#view-report-modal").hidePopover();
+            showMessage("Laporan berhasil dihapus.", "success");
+            fetchReports(searchInput.value.trim());
         }
     });
 
@@ -224,12 +271,52 @@
         return cookieValue;
     }
 
+    // Form editing handling
+    const editUrl = "{% url 'food_waste_reporting:edit_report' '00000000-0000-0000-0000-000000000000' %}";
+    let currentEditUrl = null;
+
+    const reportModal = document.getElementById("add-report-modal");
+    const modalTitle = reportModal.querySelector("h2");
+    const submitButton = reportForm.querySelector('button[type="submit"]');
+
+    detailContainer.addEventListener("click", async (event) => {
+        const button = event.target.closest("[data-edit-id]");
+        if(!button) return;
+
+        try {
+            const response = await fetch(editUrl.replace(DUMMY_ID, button.dataset.editId), { headers: { Accept: "application/json" } });
+            if(!response.ok) throw new Error(`Status ${response.status}`);
+            const data = await response.json();
+
+            for(const [name, val] of Object.entries(data)) {
+                const field = reportForm.elements[name];
+                if(field && field.type !== "file") field.value = val ?? "";
+            }
+
+            currentEditUrl = editUrl.replace(DUMMY_ID, button.dataset.editId);
+            modalTitle.textContent = "Edit Laporan";
+            submitButton.textContent = "✓ Simpan Perubahan";
+            reportModal.showPopover();
+        } catch (error) {
+            console.error("Gagal memuat data edit: ", error);
+        }
+    });
+
+    reportModal.addEventListener("toggle", (event) => {
+        if(event.newState === "closed") {
+            reportForm.reset();
+            currentEditUrl = null;
+            modalTitle.textContent = "Laporan Baru";
+            submitButton.textContent = "✓ Buat Laporan";
+        }
+    });
+
     async function addReport(event) {
         event.preventDefault();
         reportFormErrors.hidden = true;
         reportFormErrors.textContent = '';
 
-        const url = CREATE_REPORT_ENDPOINT;
+        const url = currentEditUrl || CREATE_REPORT_ENDPOINT;
 
         const submitButton = reportForm.querySelector('button[type="submit"]');
         submitButton.disabled = true;
@@ -246,6 +333,7 @@
                 reportForm.reset();
                 closeReportModal();
                 fetchReports(searchInput.value.trim());
+                showMessage("Laporan berhasil ditambahkan.", "success")
             } else {
                 const errorMessages = result.errors
                     ? Object.values(result.errors).flat().map(error => error.message)

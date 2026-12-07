@@ -12,10 +12,16 @@
 
 body {
     color: var(--ink-dark);
+    font-size: 16px;
 }
 
 section {
     padding: 2rem 4rem;
+}
+
+.container {
+    margin: 0 auto;
+    padding: 45px 25px 70px;
 }
 
 .report-form-modal {
@@ -69,18 +75,48 @@ section {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 8px;
     color: var(--ink-dark);
 }
 
+.header h1 {
+    margin: 0;
+    font-size: 32px;
+}
+
+.header button {
+    margin: 0;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.header-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.header-text h1 {
+    margin: 0 0 4px 0;
+}
+
+.header-text p {
+    margin: 0;
+    color: #666;
+}
+
+.report-img,
 .temp-placeholder-img {
     display: flex;
     align-items: center;
     justify-content: center;
     background-color: #a5b17c;
+    border: 1px solid #a5b17c;
     border-radius: 6px;
-    height: 100px;
+    height: 200px;
+    width: 100%;
     margin-bottom: 12px;
+    object-fit: cover;
 }
 
 .form {
@@ -94,7 +130,8 @@ section {
     justify-content: flex-start;
 }
 
-.field p {
+.field p,
+.field label {
     margin: 2px;
     font-weight: bold;
     color: var(--ink-dark);
@@ -115,10 +152,55 @@ section {
     font-weight: lighter;
 }
 
+.field input:focus-visible,
+.field textarea:focus-visible,
+.field select:focus-visible,
+.search-bar:focus-visible,
+.filled-field:focus-visible {
+    outline: 3px solid var(--accent-dark);
+    outline-offset: 3px
+}
+
 .field-group {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 5%;
+}
+
+.field-group > .field {
+    flex: 1;
+    min-width: 0;
+}
+
+.upload-box {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    color: var(--accent-light);
+    text-align: center;
+    gap: 8px;
+    padding: 32px;
+    font-size: 24px;
+    cursor: pointer;
+    font-family: 'DM Sans', system-ui, sans-serif;
+}
+
+.upload-box input[type="file"] {
+    width: 100%;
+    text-align: center;
+    text-align-last: center;
+    color: inherit;
+}
+.upload-box input[type="file"]::file-selector-button { 
+    display: none; 
+}
+
+#help-text {
+    margin: 2px;
+    font-weight: lighter;
+    color: var(--ink-dark);
+    font-size: 12px;
 }
 
 .button {
@@ -127,8 +209,11 @@ section {
     border: 0px;
     border-radius: 10px;
     padding: 8px 16px;
+    line-height: 1.35;
+    font-size: 16px;
     font-family: 'DM Sans', system-ui, sans-serif;
     font-weight: bold;
+    cursor: pointer;
 }
 
 .button:hover {
@@ -140,6 +225,7 @@ section {
     border-radius: 100%;
     font-weight: bold;
     background-color: var(--accent-light);
+    cursor: pointer;
 }
 
 .close-button:hover {
@@ -182,11 +268,36 @@ section {
     border-radius: 20px;
     border: 2px solid var(--accent);
     padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.card h3,
+.card p {
+    margin: 0;
+}
+
+.card .modal-horizontal-layout {
+    margin: 0;
+    padding: 0;
+    justify-content: flex-start;
+    gap: 24px;
+}
+
+.card .modal-horizontal-layout p {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.card .button {
+    margin-top: auto;
 }
 
 .report-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
     gap: 1rem;
     justify-content: start;
     margin-top: 24px;
@@ -206,4 +317,61 @@ section {
     top: 50%;
     transform: translateY(-50%);
     color: var(--ink-dark);
+}
+
+.danger {
+    background-color: #973838;
+}
+
+.danger:hover {
+    background-color: #5a2424;
+}
+
+.success-status {
+    margin-bottom: 16px;
+    margin: 0 0 8px; 
+    padding: 12px 16px; 
+    border-radius: 10px; 
+    font-weight: 500;
+    background: var(--accent-light);
+    color: var(--accent-dark-active);
+}
+
+.fail-status {
+    margin-bottom: 16px;
+    margin: 0 0 8px; 
+    padding: 12px 16px; 
+    border-radius: 10px; 
+    font-weight: 500;
+    background: #f3dcdc;
+    color: #973838;
+}
+
+/* Responsivity on smaller screens */
+@media (max-width: 600px) {
+    .container {
+        padding: 8px 8px 48
+        px;
+    }
+
+    .field-group {
+        flex-direction: column;
+    }
+    
+    .field {
+        width: 100%;
+    }
+
+    .header {
+        align-items: center;
+        gap: 4px;
+    }
+
+    .header button {
+        width: 100%;
+    }
+
+    .header-text p {
+        margin-bottom: 4px;
+    }
 }

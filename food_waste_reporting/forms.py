@@ -1,7 +1,9 @@
+from django.utils import timezone
 from django.db.models.fields import *
 from django.forms.fields import *
 from django.forms.models import ModelChoiceField, ModelForm
 from django.forms.widgets import *
+from django.forms import ValidationError
 from food_waste_reporting.models import Report
 from event_management.models import Event
 
@@ -10,7 +12,7 @@ class ReportForm(ModelForm):
         label="Jenis Makanan",
         widget=TextInput(
             attrs={
-                "placeholder": "Ayam Goreng",
+                "placeholder": "Nama makanan...",
                 "maxlength": 255,
             }
         )
@@ -19,20 +21,28 @@ class ReportForm(ModelForm):
     food_portion = IntegerField(
         label="Porsi",
         min_value=0,
+        max_value=1000,
         widget=NumberInput(
             attrs={
-                "placeholder": "5"
+                "placeholder": "Maks. 1000"
             }
         ),
     )
 
     best_before = DateTimeField(
         label="Waktu Kedaluwarsa",
-        input_formats=["%d/%m/%Y"],  
+        input_formats=[
+            "%Y-%m-%dT%H:%M",
+            "%Y-%m-%d %H:%M:%S",
+            "%Y-%m-%d %H:%M",
+            "%d/%m/%Y %H:%M",
+            "%d/%m/%Y",
+        ],
         widget=DateTimeInput(
-            format="%d/%m/%Y",
+            format="%Y-%m-%dT%H:%M",
             attrs={
-                "placeholder": "6/10/2026",
+                "type": "datetime-local",
+                "placeholder": "Pilih waktu kedaluwarsa...",
             }
         )
     )
@@ -41,7 +51,7 @@ class ReportForm(ModelForm):
         label="Lokasi",
         widget=TextInput(
             attrs={
-                "placeholder": "Dekat Pintu A, PBP Convention Hall",
+                "placeholder": "Lokasi spesifik makanan...",
                 "maxlength": 255,
             }
         )
@@ -50,9 +60,9 @@ class ReportForm(ModelForm):
     related_event = ModelChoiceField(
         label="Event",
         queryset=Event.objects.order_by("event_date", "name", "pk"),
-        empty_label="Pilih event",
+        empty_label="Pilih event yang sesuai...",
         widget=Select(attrs={"class": "input"}),
-        help_text="Pilih acara yang sudah dibuat EO. Jika belum ada, minta EO membuat acara dahulu.",
+        help_text="Pilih acara yang sudah dibuat EO",
     )
 
     pickup_option = ChoiceField(
@@ -65,16 +75,26 @@ class ReportForm(ModelForm):
         label="Deskripsi Tambahan",
         widget=Textarea(
             attrs={
-                "placeholder": "Bisa kontak @pbpc9 di LINE untuk info lebih lanjut",
+                "placeholder": "Tambahkan deskripsi terkait laporan makanan, bisa berupa info kontak dan sebagainya...",
                 "rows": 3,
             }
         )
     )
 
+    picture = ImageField(
+        label="Klik di sini untuk unggah foto",
+        required=False,
+        widget=FileInput(
+            attrs={
+                "accept": "image/*",
+            }
+        ),
+    )
 
     class Meta:
         model = Report
         fields = [
+            "picture",
             "food_name",
             "food_portion",
             "best_before",
@@ -86,9 +106,32 @@ class ReportForm(ModelForm):
 
     def save(self, commit=True):
         report = super().save(commit=False)
-        # Store a text snapshot too, so old consumers/data exports retain a name.
-        report.event = report.related_event.name
+        if report.related_event:
+            report.event = report.related_event.name
         if commit:
             report.save()
             self.save_m2m()
         return report
+
+    def clean_picture(self):
+            picture = self.cleaned_data.get("picture")
+    
+            if not picture:
+                raise ValidationError(
+                    "Foto wajib diunggah."
+                )
+    
+            if picture.size > 5 * 1024 * 1024:
+                raise ValidationError(
+                    "Ukuran foto maksimal 5 MB."
+                )
+    
+            return picture
+
+    def clean_best_before(self):
+        best_before = self.cleaned_data["best_before"]
+        if best_before and best_before < timezone.now():
+            raise ValidationError(
+                "Waktu kedaluwarsa tidak boleh sudah lewat.", code="past_best_before"
+            )
+        return best_before
