@@ -255,6 +255,17 @@ SOCIALACCOUNT_PROVIDERS = {
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
+# Foto unggahan (laporan, bukti pickup). Di PWS file di folder media/ ikut terhapus
+# setiap deploy ulang, jadi bila CLOUDINARY_URL diisi di Environs, foto disimpan
+# di Cloudinary. Tanpa variabel itu (lokal, CI) tetap memakai folder media/.
+# Kunci tidak pernah ditulis di kode: paket membacanya langsung dari CLOUDINARY_URL.
+USE_CLOUDINARY = bool(os.getenv('CLOUDINARY_URL', '').strip())
+if USE_CLOUDINARY:
+    STORAGES = {
+        'default': {'BACKEND': 'cloudinary_storage.storage.MediaCloudinaryStorage'},
+        'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+    }
+
 CORS_URLS_REGEX = r"^/api/.*$"
 
 if DEBUG:

@@ -13,3 +13,5 @@ django-allauth[socialaccount]==65.19.5
 pillow==13.0.0
 djangorestframework~=3.18.3
 django-cors-headers==4.9.0
+django-cloudinary-storage==0.3.0
+cloudinary==1.47.0
