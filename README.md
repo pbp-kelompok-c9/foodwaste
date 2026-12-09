@@ -144,6 +144,10 @@ Halaman **Direktori pengguna** (`/pengguna/`) menampilkan daftar pengguna aktif 
 
 Untuk aplikasi mobile, modul ini menyediakan web service Django REST Framework dengan autentikasi token di bawah `/api/auth/`: `register/`, `login/`, `logout/`, `me/`, `profile/` (GET dan PATCH), `delete-account/`, `users/`, dan `users/<username>/`. Validasinya memakai ulang form yang sama dengan situs web.
 
+**AI Disclosure:** Dalam pengerjaan modul dan proyek ini, saya menggunakan kecerdasan buatan (AI) secara terbatas sebagai alat bantu belajar. Penggunaannya mencakup: (1) brainstorming ide dan pendekatan awal; (2) meminta penjelasan konsep dan langkah-langkah pengerjaan secara bertahap (step by step); serta (3) meminta saran dan alternatif solusi untuk kendala atau error yang saya temui pada kode saya.
+
+Seluruh keputusan akhir, penulisan dan penyesuaian kode, pengujian, serta pemahaman terhadap hasil akhir tetap saya lakukan sendiri. Saya telah memeriksa dan memahami setiap saran dari AI sebelum menggunakannya, dan saya bertanggung jawab penuh atas seluruh isi pekerjaan ini.
+
 ## 📝 Pengembangan Event Management
 Setiap pengguna dapat melihat daftar acara dan informasi detail acara melalui modul Event Management. Pengguna yang tergabung dalam Group `EO` (Event Organizer) dapat menambahkan acara baru dengan mengisi Nama Acara, Tanggal dan Waktu Pelaksanaan, Deskripsi Acara, serta Lokasi Acara. Proses pengelolaan acara mencakup operasi CRUD (Create, Read, Update, Delete), dengan pembatasan hak akses sehingga EO hanya dapat mengubah dan menghapus acara yang dibuatnya sendiri, sedangkan superuser memiliki akses pengelolaan seluruh acara.
 
