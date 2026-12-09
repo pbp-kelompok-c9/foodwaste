@@ -124,6 +124,10 @@ SEED_PASSWORD='<password akun contoh>' python manage.py seed_data
 
 Command ini aman dijalankan berulang kali karena data yang sudah ada tidak diduplikasi. Password akun contoh tidak disimpan di repository; tanpa `SEED_PASSWORD`, akun contoh tetap dibuat tetapi tidak dapat dipakai untuk login.
 
+## 🌍 Landing Page
+
+[Buka landing page FoodWastey](https://foodwastey.vercel.app) — halaman pengenalan FoodWastey berisi penjelasan aplikasi, tautan unduh APK Android, dan tautan ke versi web.
+
 ## 🌐 Deployment PWS
 
 [Buka deployment FoodWastey di PWS](https://adinata-alaudin51-foodwaste.pws.cs.ui.ac.id/)
