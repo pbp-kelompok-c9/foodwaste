@@ -14,7 +14,9 @@ from .location import LocationSearchError, search_locations
 
 class EventPermission(permissions.BasePermission):
     def has_permission(self, request, view):
-        return request.method in permissions.SAFE_METHODS or can_manage_events(request.user)
+        return request.user.is_authenticated and (
+            request.method in permissions.SAFE_METHODS or can_manage_events(request.user)
+        )
 
     def has_object_permission(self, request, view, obj):
         return request.method in permissions.SAFE_METHODS or can_manage_event(request.user, obj)

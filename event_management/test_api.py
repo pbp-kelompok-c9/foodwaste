@@ -41,7 +41,13 @@ class EventAPITests(APITestCase):
         token, _ = Token.objects.get_or_create(user=user)
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
 
-    def test_public_list_detail_and_search(self):
+    def test_guest_cannot_read_list_detail_or_search(self):
+        self.assertEqual(self.client.get(self.list_url).status_code, 401)
+        self.assertEqual(self.client.get(self.list_url, {"q": "depok"}).status_code, 401)
+        self.assertEqual(self.client.get(self.detail_url).status_code, 401)
+
+    def test_authenticated_participant_can_read_list_detail_and_search(self):
+        self.login_as(self.participant)
         result = self.client.get(self.list_url, {"q": "depok"})
         self.assertEqual(result.status_code, 200)
         self.assertEqual(result.data["count"], 1)
@@ -99,6 +105,17 @@ class EventAPITests(APITestCase):
     def test_superuser_can_update_other_owners_event(self):
         self.login_as(self.admin)
         self.assertEqual(self.client.patch(self.detail_url, {"name": "Admin update"}, format="json").status_code, 200)
+
+    def test_superuser_without_eo_group_can_create_event(self):
+        self.login_as(self.admin)
+        result = self.client.post(self.list_url, self.payload, format="json")
+        self.assertEqual(result.status_code, 201, result.data)
+        self.assertEqual(Event.objects.get(pk=result.data["id"]).created_by, self.admin)
+
+    def test_staff_without_eo_or_superuser_cannot_create_event(self):
+        staff = get_user_model().objects.create_user(username="staff", is_staff=True)
+        self.login_as(staff)
+        self.assertEqual(self.client.post(self.list_url, self.payload, format="json").status_code, 403)
 
     def test_invalid_dates_location_and_coordinates_are_rejected(self):
         self.login_as(self.owner)
