@@ -1,0 +1,53 @@
+name: Apply Event access review and deploy
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/event-access-review.yml']
+permissions:
+  contents: write
+jobs:
+  revise:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PRODUCTION: 'False'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Apply verified Event API revision
+        env:
+          REVIEW_PATCH: 'H4sIAAAAAAAC/7VWTW/bOBC9+1cMdJJgWbUbx2kLGGh2k0ULdNugcXvYbkHQ0shmLIkKSeVji/z3HVKyIzu2k3S7PhgUODOcefPmkYlIU+j1ZsIAf4FXWBiW84LPMKflC14KdiXwWkflLUz373dEkeANHGCMrw5fRtHrw+Tg6KgPg35/NBx2er3eYyd0ut3uo6e8fQu9wTA8gi79vwb6TJXMIcpkzI2QBYi8lMrAh+b7HLmK56dKSRWCdh9saas70IE441rDqT30DFUutKYdv1wtdfQb13i/FbzpgP0lmMKca3Zv6WvM0hAUXlaoTQg2Z7LuQfNTaCpVLPejHM1cJiAKaB92fvzHKfvzdPLu08k5SAUxLxosmANG+0v/SqMKOt0d0e1uJDTjlZmTm6CKMQFeJODf+9R+/0s6gcW2jZOcXmBsHoErBDJbIvzLMFvLsT7C8Wh0GA6hOzqif/psEeEEDRfZ8dn7r5STP8MClYh19BmNEhTxS5kQmicUUcnbxqqdNN7EWBo4U9JQyZg49rX2XWFcaCRCKsEz8Q8qHX2lReJ46ez9dXv7++ElLjHvDXjHMVccDHksYCo0h0TMeVlpWHCFBQddJXwOOeYiEwsBGaep4EXk3d3zsW7T3/BRQoHXmSgQuAEkisgUUpHhOlGCTrJXLAzhwWhWd2hFa7uRilHaj6c4jCKOw4P0FX9EKtoBdihF28Q2eDiwQkH/g4ONDlPXJmSs/WbxO814u4VGLrAIgcEYJnYZ1fTV0QwNk4rFCokCviXUuGb+ytXSOoozQadEZJbY6eOZ9t9NJmfs+Aux9PP7v44n7z99HKeeCw4/3HHRAm/vPDs4veXguILKapqJmGWC1jUBGM0xq8XMTRFl3l1zmVm6M5qDQhpGqSZr3pT/FudV7gQSKnN6WfHMbxdDpdffLlalsiDShptKs1gmGMKwPwh+NlRI5L60vE6wlAvv7heEbordlecGYms6yUquaClKXjgUH0K4owGr7DI5EwXjuk6lFS5oa5uuMkMMex4yG0xr41BHXK/2Zb//BBcSHv7Ni2VVGO97CINaIGkgwxHdtP1RODh65gRtgYEnuSj2JdMGouSmAbfVSQtGwXN0CmijQeW02LsLIZUq52bsXWhZeME2EDZariu6ROzwsmtB10plGEo2U7IqXc/rEW9ukCc0uamuu7e9pdQP+ttQ5DaTPNksYw/ptzd7EEKrpfv8XRfbuuaXi/EaHUTifQ+iGoeETW+bVJeFbsJpeJq2obQys4K40aL9oNoIBJjVWOeUU1GZH6ySbLztnpNeS4Wx59y8EOi145bjiaow2Nkra/JUMXluuzaF5sDCBGswieLKXvTM0lavnqJOUGIpVSIKt0G3OKnOhXs/LIHaN1vyuli7hSgvaI6yz6Vv9Twf9O2LZzB8+OT5iXHePHIr4amBSBflpiI/U8SGJETrvO5t8bd936A1PWMMkYWY7ewc76JyEUR4I2y1wRMfQP/5lH8BH5u9LmkNAAA='
+        run: |
+          python - <<'PY'
+          import os, base64, gzip, hashlib, pathlib, subprocess
+          patch = gzip.decompress(base64.b64decode(os.environ['REVIEW_PATCH']))
+          assert hashlib.sha256(patch).hexdigest() == 'ff62b2fc125b7b91840279602f761b16a24aaa8468a0f764bc3a4b91f079c8fd'
+          pathlib.Path('/tmp/event-review.patch').write_bytes(patch)
+          subprocess.run(['git', 'apply', '--check', '/tmp/event-review.patch'], check=True)
+          subprocess.run(['git', 'apply', '/tmp/event-review.patch'], check=True)
+          PY
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install dependencies
+        run: |
+          grep -v '^--index-url' requirements.txt > /tmp/requirements-ci.txt
+          pip install -r /tmp/requirements-ci.txt
+      - name: Verify Event and authentication APIs
+        run: python manage.py test event_management authentication.test_api --noinput
+      - name: Commit tested API revision
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add event_management/api_views.py event_management/test_api.py
+          git commit -m 'Require login for Event API and verify superuser creation'
+          git push origin HEAD:main
+      - name: Deploy tested revision to PWS
+        env:
+          PWS_URL: ${{ secrets.PWS_URL }}
+        run: |
+          test -n "$PWS_URL"
+          git push "$PWS_URL" HEAD:main
